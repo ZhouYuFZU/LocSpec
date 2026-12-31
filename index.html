@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>LocSpec · 电池模组电热仿真</title><link rel="icon" href="logo.svg"><link rel="stylesheet" href="style.css"></head>
+<body>
+<header><div class="bar"><img src="logo.svg" width="36" alt=""><strong>LocSpec</strong><i></i><h1>电池模组电热仿真</h1><div class="spacer"></div>
+<span class="status"><em></em>本地计算</span><i></i><button type="button" id="language" lang="en">English</button><button id="help" data-icon="info">模型说明</button><button class="outline" id="export" data-icon="down">导出数据</button></div></header>
+<main>
+<aside class="card"><div class="row"><h2 data-icon="settings">仿真参数</h2><button class="muted" id="reset" data-icon="reset">重置</button></div>
+<form id="params">
+<section class="quicklinks">
+<button type="button" id="design" data-icon="box"><span>电芯设计<small id="dims"></small></span><b>›</b></button>
+<button type="button" id="heatEdit" data-icon="heat"><span>发热模型</span></button>
+<button type="button" id="edit" aria-label="自定义六面冷却" data-icon="snow"><span>六面冷却<small>分电芯 · 换热系数与介质温度</small></span><b>›</b></button>
+</section>
+<div class="scrollParams"><section><h3 data-icon="layers">电池模组</h3>
+<label for="n">电芯数量<span class="step"><button type="button" id="minus" aria-label="减少电芯">−</button><input id="n" type="number" value="10" min="1" max="20" required><button type="button" id="plus" aria-label="增加电芯">+</button></span></label>
+<input aria-label="电芯数量" type="range" min="1" max="20" value="10" id="cells"><div class="ticks"><span>1</span><span>5</span><span>10</span><span>15</span><span>20</span></div>
+<label for="order">每芯阶数<select id="order"><option value="15" >15 阶</option><option value="24" >24 阶</option><option value="34" selected>34 阶 · 默认</option><option value="45" >45 阶</option><option value="59" >59 阶</option><option value="75" >75 阶</option><option value="90" >90 阶</option><option value="120" >120 阶</option></select></label>
+<label for="duration">仿真时长<span class="field"><input type="number" min="1" max="86400" value="600" required id="duration">s</span></label>
+<label for="t0">初始及环境温度<span class="field"><input id="t0" type="number" min="0" max="45" step="0.5" required value="25">°C</span></label></section>
+<section><div class="row sourceRow"><h3 data-icon="bolt">负载工况</h3><button type="button" id="sourceLink"></button></div>
+<small hidden id="powerCaption"></small>
+<div class="group" id="loads"><button type="button" class="active">恒流</button><button type="button">脉冲</button><button type="button">UDDS</button><button type="button">导入</button></div>
+<div id="customLoad" hidden>
+<input type="file" id="file" accept=".txt,.csv,.tsv" hidden>
+<div class="row"><button type="button" class="outline" id="browse">选择电流文件</button><button type="button" class="muted" id="template">下载模板</button></div>
+<small id="fileInfo">CSV / TXT，时间 (s)、电流 (A) 两列</small>
+<canvas id="currentChart" hidden></canvas>
+<select id="sampling" aria-label="电流插值方式"><option value="linear">线性插值</option><option value="hold">阶梯保持</option></select>
+</div>
+<label id="rateRow" for="rate">放电倍率<span class="field"><input id="rate" type="number" min="0" max="4" step="0.1" required value="4">C</span></label><small hidden id="jouleInfo"></small><small hidden id="udds">原始热源长 600 s，超出后循环使用。</small>
+</section>
+<section><div class="row coolingTitle"><h3 data-icon="snow">冷却条件</h3>
+<select id="mode" aria-label="冷却方式"><option value="0">固定冷却</option><option value="1">周期冷却</option><option value="2">换向冷却</option><option value="3" selected>侧面冷板</option><option value="4">自定义 · 六面独立</option></select></div><button type="button" id="faceLink" hidden>编辑六面边界 ↗</button><small hidden id="faceSummary"></small>
+<label for="tf">冷却介质温度<span class="field"><input id="tf" type="number" min="-10" max="50" step="0.5" required value="15">°C</span></label>
+<label for="hp" id="plate">冷板换热系数<span class="field"><input id="hp" type="number" min="5" max="600" required value="300">W/m²K</span></label>
+<details id="advanced"><summary>间隙换热系数</summary>
+<label for="ha">奇数间隙<span class="field"><input id="ha" type="number" min="0" max="250" required value="100">W/m²K</span></label>
+<label for="hb">偶数间隙<span class="field"><input id="hb" type="number" min="0" max="250" required value="80">W/m²K</span></label>
+</details>
+</section>
+</div><div class="actions"><div class="row" id="forecast" title="基于本机短程试算，包含组装、状态推进及温度场重构，不含网络和渲染"><span>预计求解</span><b id="estimate">校准中…</b></div><div class="row" id="basisTime" hidden><span>单芯构基</span><b id="basisState"></b></div><div id="hint"></div><button type="submit" id="run" data-icon="play">运行仿真</button><button id="cancel" type="button" hidden>停止计算</button><div id="timing" aria-live="polite">正在加载模型…</div></div>
+</form></aside>
+<article>
+<div class="stats"></div>
+<div id="view" class="card">
+<div class="viewhead"><h2 id="viewTitle">三维温度场</h2><span id="count"></span><div class="spacer"></div>
+<div id="camBar" class="camBar" role="group" aria-label="模组视角"></div><div class="group" id="views"><button class="active" data-icon="box">模组</button><button data-icon="slice">截面</button></div><i></i>
+<button id="thickness" title="切换厚度显示倍率" aria-pressed="false">厚度 1×</button><button title="锁定全时段色标" aria-label="锁定全时段色标" id="lock" data-icon="lock"></button><button title="分离电芯" aria-label="分离电芯" id="explode" data-icon="expand"></button><button title="恢复视角" aria-label="恢复视角" id="home" data-icon="reset"></button><button title="全屏" aria-label="全屏" id="full" data-icon="full"></button></div>
+<div id="stage"><canvas id="model" aria-label="拖动旋转，右键平移，滚轮缩放，单击选择电芯"></canvas>
+<div id="note"></div><div id="picker" hidden><select id="selected" aria-label="选择电芯"></select><select id="plane" aria-label="选择截面"><option>厚度中面 XY</option><option>半高截面 XZ</option><option>半宽截面 YZ</option></select></div>
+<div class="scale"><b>°C</b><div id="colors"></div><div id="ticks"></div></div>
+<div class="probe" hidden></div><div id="viewhint">左键旋转 · 右键平移 · 滚轮缩放 · 点击看截面</div>
+</div>
+<button id="etCaption" title="查看单芯电热曲线" hidden></button><div id="player"><button id="play" aria-label="播放动画" data-icon="play"></button><div id="clock"></div><input id="time" type="range" min="0" max="300" step="1" value="140" aria-label="仿真时间"><select id="speed" aria-label="播放倍速"><option>1×</option><option>2×</option><option>4×</option></select></div>
+</div>
+<div class="card chart"><div class="row"><h2>温度变化</h2><button id="etDetail" hidden>单芯电热曲线 ↗</button><div id="legend"></div></div><div id="plot"><canvas id="trend"></canvas><div id="tip" hidden></div></div></div>
+</article>
+</main>
+<dialog id="etReport"><div class="row"><h2 data-icon="bolt">电热响应</h2><select id="etWhich" aria-label="查看电芯"></select><button id="etClose" aria-label="关闭响应" data-icon="close"></button></div>
+<div id="etValues"></div><div id="etCurves"></div>
+<div class="etGuide">体均温和内阻取当前时刻。功率为该帧前 0.5 s 的平均值，初始帧记零。总热 = 本体不可逆热 + 可逆热 + 两极耳热。负值表示吸热。</div>
+<div class="row"><span id="etTime"></span><input aria-label="电热响应时间" id="etSlider" type="range" min="0"><button id="etCsv">导出全部电芯</button></div></dialog>
+<dialog id="heating" aria-labelledby="heatTitle">
+<div class="row"><h2 data-icon="heat" id="heatTitle">发热模型</h2><button id="heatClose" data-icon="close" aria-label="关闭发热模型"></button></div>
+<div class="group" id="heatTabs"><button data-kind="et">电热耦合</button><button data-kind="ohm">恒定内阻</button><button data-kind="power">导入功率</button><button data-kind="ref">原始 20 Ah</button></div>
+<div hidden id="panel_et">
+<div class="row etIntro"><span>放电为正 · 充电为负 · 触及限值后停流散热</span><button id="etSample">载入示例</button></div>
+<div class="etNumbers"><label>容量 (Ah)<input type="number" step="any" required id="etAh"></label><label>初始 SOC (%)<input type="number" step="any" required id="etZ"></label><label>下限 (%)<input type="number" step="any" required id="etMin"></label><label>上限 (%)<input type="number" step="any" required id="etMax"></label></div>
+<div class="etOptions"><select id="etScope" aria-label="查表内阻定义"><option value="all">整芯 · 含极耳</option><option value="body">本体 · 不含极耳</option></select>
+<label><input type="checkbox" id="etDual">区分充放电</label><label><input type="checkbox" id="etRev">可逆热</label></div>
+<div class="etGraphs"><div class="etTable" id="tableR">
+ <div class="row"><strong id="titleR">放电内阻 · mΩ</strong><div><button id="tmplR">模板</button><button class="etImport" id="pickR">导入</button></div></div>
+ <input type="file" accept=".csv,.tsv,.txt" id="fileR" hidden>
+ <canvas id="figR" hidden></canvas><div id="infoR" class="etInfo"></div></div><div class="etTable" id="tableRc">
+ <div class="row"><strong id="titleRc">充电内阻 · mΩ</strong><div><button id="tmplRc">模板</button><button class="etImport" id="pickRc">导入</button></div></div>
+ <input type="file" accept=".csv,.tsv,.txt" id="fileRc" hidden>
+ <canvas id="figRc" hidden></canvas><div id="infoRc" class="etInfo"></div></div><div class="etTable" id="tableE">
+ <div class="row"><strong id="titleE">熵热系数 · mV/K</strong><div><button id="tmplE">模板</button><button class="etImport" id="pickE">导入</button></div></div>
+ <input type="file" accept=".csv,.tsv,.txt" id="fileE" hidden>
+ <canvas id="figE" hidden></canvas><div id="infoE" class="etInfo"></div></div></div>
+<div class="etGuide">CSV / TSV 首行填写温度 (°C)，首列填写 SOC (%)，均从小到大。熵热系数也可只填 SOC 和 dOCV/dT 两列。超出表格范围时沿用端点值并提示。</div>
+<div id="etDemoNotice">示例表为演示数据，请按实际电芯更换。</div></div>
+<div id="panel_ohm">
+<div class="electrical"><label>额定容量<div class="field"><input type="number" id="capacity" min=".01" max="2000" step="any" placeholder="输入容量" required>Ah</div></label>
+<label>等效内阻<div class="field"><input type="number" id="resistance" min=".001" max="1000" step="any" placeholder="输入内阻" required>mΩ</div></label></div>
+<select id="rScope" aria-label="内阻定义"><option value="all">整芯内阻 · 含外露极耳</option><option value="body">本体内阻 · 不含外露极耳</option></select>
+<div class="heatBox"><div class="row">两极耳电阻之和<b id="tabValue"></b></div><div class="row">当前负载峰值<b id="wattsNow"></b></div></div>
+<p id="ohmInfo"></p><p>恒流、脉冲按倍率 × 额定容量换算电流。UDDS 与导入电流直接使用安培值。每芯按 I²R 计算，内阻视为常数，暂不计可逆热与 SOC 截止。</p>
+</div>
+<div id="panel_power" hidden>
+<select id="powerKind" aria-label="功率文件格式"><option value="p">时间 + 发热功率</option><option value="i">时间 + 电流 + 发热功率</option></select>
+<p id="powerGuide"></p><p>一列功率供各芯共用，或按电芯顺序每芯一列。时间从 0 开始，末点后补零。导入功率将替代原负载。</p>
+<div class="row powerTools"><button class="outline" id="powerPick" data-icon="down">选择功率文件</button><div class="spacer"></div>
+<select id="powerColumns" aria-label="功率模板"><option value="one">共用一列</option><option value="all">每芯一列</option></select><button id="powerTemplate">下载模板</button></div>
+<input id="powerFile" type="file" accept=".csv,.txt,.tsv" hidden>
+<div class="heatBox"><b id="powerInfo"></b><canvas id="powerPlot" hidden></canvas></div>
+<select id="powerInterp" aria-label="功率插值方式"><option value="linear">线性插值</option><option value="hold">阶梯保持</option></select>
+</div>
+<div id="panel_ref" hidden><div class="heatBox"><div class="row">原始电芯<b>20 Ah · 4C = 80 A</b></div><div class="row">本体 4C 功率<b>9 / 13 / 11 W</b></div></div>
+<p>用于复现原始电芯。功率按芯序循环分配，UDDS 使用原始功率曲线。切换到自定义电芯后，请输入容量和内阻，或直接导入发热功率。</p></div>
+<div id="heatError" role="alert"></div>
+<div class="row heatFooter"><small>仅修改发热输入无需重新构基</small><button id="saveHeat">应用设置</button></div>
+</dialog>
+<dialog id="designer" aria-labelledby="designTitle">
+<div class="row"><h2 data-icon="box" id="designTitle">电芯设计</h2><button id="exitDesign" data-icon="close" aria-label="关闭电芯设计"></button></div>
+<div class="designBody">
+<div class="designPreview">
+<div class="row"><strong>单芯预览</strong><button id="resetCamera" data-icon="reset">复位视角</button></div>
+<div class="camBar" id="cellBar" role="group" aria-label="单芯视角"></div><canvas id="prototype" aria-label="单芯三维预览，可拖动旋转、右键平移和滚轮缩放"></canvas>
+<div class="tabKey"><span>负极 · Cu</span><span>正极 · Al</span></div>
+<div id="liveDims"></div>
+<div class="summaryPair"><div>电芯体积<b id="vol"></b></div><div>本体热容<b id="heatCap"></b></div></div>
+<small>左键旋转 · 右键平移 · 滚轮缩放<br>极耳位于 Y+ 面的厚度中线，中心从 X− 侧起算。</small>
+</div>
+<div class="designInputs">
+<div id="designTabs" class="group"><button class="active">几何尺寸</button><button>材料参数</button></div>
+<form id="cellInputs" novalidate><div id="geometry"></div><div id="materials" hidden></div></form>
+</div></div>
+<p id="offlineInfo">两款预设电芯可直接仿真。修改尺寸或物性后，浏览器将按需加载科学计算库并重新构基，首次运行可能需要几分钟。</p><div id="problem" role="alert"></div>
+<div class="designFoot"><button id="restoreCell" data-icon="reset">默认电芯</button><button id="sampleCell">加载示例</button><div class="spacer"></div><button id="applyCell" class="outline">应用参数</button><button id="simulateCell" data-icon="play">应用并仿真</button></div>
+</dialog>
+<dialog id="editor">
+<div class="row"><h2>六面冷却边界</h2><button id="discard" data-icon="close" aria-label="关闭"></button></div>
+<p>为本体各面分别设置换热系数 h 和介质温度 T∞。Z−、Z+ 分别朝向前一芯和后一芯，间隙两侧可独立设置。</p>
+<div class="scope row"><select id="scope" aria-label="边界应用范围"></select><button id="inherit">恢复默认</button></div>
+<div id="faceForm"></div>
+<div class="row foot"><span id="faceHint">系数单位 W/(m²·K)，温度单位 °C。</span><button id="saveFaces">应用设置</button></div></dialog>
+<dialog id="format"><div class="row"><h2>导出 CSV</h2><button id="dismiss" data-icon="close" aria-label="关闭"></button></div><button id="timesExport">温度统计与工况 · 全部 301 帧</button><button id="frameExport"></button></dialog><dialog id="about"><div class="row"><h2>LocSpec · 模型说明</h2><button id="close" aria-label="关闭" data-icon="close"></button></div>
+<h3>模型与计算</h3><p>每芯可选 15 至 120 阶，默认 34 阶。两种预设电芯可直接加载。其他尺寸和材料由浏览器生成局部响应增强谱基，同一型号在模组中复用。构基和求解分别计时。两极耳中心沿宽度独立设置，位于同一端面。间隙 2 mm，奇偶间隙热耦合系数分别为 20、50 W/(m²·K)。浏览器以 0.5 s 步长推进，保留起止时刻在内最多 301 帧，实际输出时间见 CSV。仿真时长 1 至 86400 秒。预计耗时根据本设备代表性短程计算外推，受设备负载与边界变化影响。运行耗时包含装配、递推和标准点重构。</p>
+<h3>负载与边界</h3><p>原始 20 Ah 模式下 4C 对应 80 A。本体功率按 9、13、11 W 循环分配，按原工况规则修正末芯，其他倍率以倍率平方缩放。容量与内阻模式按实际电流平方乘以恒定内阻计算发热。导入功率以每芯瓦数为准，不带电流时仅施加本体均匀热源。恒流持续至结束，脉冲在 300 s 附近平滑关断。UDDS 以 600 秒为周期。导入文件每行两列时间 (s)、电流 (A)，可含标题，或仅一列电流（每秒一点）。从 0 秒开始，选线性插值或阶梯保持，时长超出数据后电流为 0。积分每半秒内的电流平方，原始电芯以 80 A 为基准缩放发热。恒阻模式只计算焦耳热。电热耦合以本体体积平均温度和共用 SOC 查表，按放电为正的约定计算 I²R − IT dOCV/dT，T 取 K。串联等容量电芯共用电流和初始 SOC，触限后停流。UDDS 原始带符号电流为净充电，按每秒两端加权。任意倍率和新参数组合仅用于参数探索。</p>
+<p>固定、周期和换向作用于电芯间隙。周期模式按论文 C2 叠加温度及换热波动，换向模式在 120 和 360 s 附近切换。冷板模式在每芯 x = 0 窄侧面施加冷却，60 s 内从环境温度过渡至设定值，间隙保持环境温度。自定义模式替换所有本体面的对流边界，保留层间热耦合和极耳基准对流。可对每芯覆盖全局设置。单芯支持冷板及自定义模式。</p>
+<h3>温度读数</h3><p>每芯本体 11 × 11 × 5 点、两极耳各 3 × 3 点。最高、最低、温差和算术平均按当前帧全部采样点计算。颜色由面内插值得到，悬停显示邻近采样点。模组竖直放置，默认采用实际尺寸与 2 mm 间隙。右键拖动可平移，滚轮以光标为中心缩放，恢复视角可重新居中。左键拖动可连续翻转，按住 Shift 横拖可使画面自转。点击正视、侧视或俯视可切到相应平面，再点一次切换对面。斜二测沿 45° 方向将深度投影为一半。厚度放大与分离仅改变显示。色标默认随当前帧范围调整，点击锁形图标可固定为全时段范围，1× 每秒播放约 10 帧。</p>
+<p>仿真在浏览器中进行。自定义构基按需从 jsDelivr 加载 Pyodide、NumPy 和 SciPy。电芯参数、查表数据和工况文件在本机处理。当前为开环热仿真，未接入传感器或滤波器。</p></dialog>
+<script src="camera.js"></script><script src="view.js"></script><script src="et.js"></script><script src="heat.js"></script><script src="cell.js"></script><script src="app.js"></script><script src="i18n.js"></script></body></html>
+
+
