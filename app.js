@@ -218,7 +218,9 @@ function refresh(){
 $('plus').onclick=()=>{$('n').stepUp();refresh()};$('minus').onclick=()=>{$('n').stepDown();refresh()};
 $('cells').oninput=()=>$('n').value=$('cells').value;
 $('params').oninput=refresh;$('mode').onchange=refresh;
+let buildTimer;
 function busy(flag){
+ if(!flag)clearInterval(buildTimer);
  document.querySelectorAll('#params section').forEach(section=>section.inert=flag);
  active=flag;$('reset').disabled=flag;$('export').disabled=flag||!result;$('cancel').hidden=!flag;$('run').hidden=flag;
 }
@@ -232,7 +234,7 @@ function solve(){
 $('params').onsubmit=e=>{e.preventDefault();solve()};
 $('params').addEventListener('invalid',e=>{if($('advanced').contains(e.target))$('advanced').open=true},true);
 $('reset').onclick=()=>{
- if(enhanced)$('thickness').click();heatModel={kind:'ref'};powerFile=null;cellState={...original};$('params').reset();document.querySelector('.scrollParams').scrollTop=0;faces={};current=null;nameCSV='';$('fileInfo').textContent='CSV / TXT，时间 (s)、电流 (A) 两列';$('currentChart').hidden=true;
+ if(enhanced)$('thickness').click();heatModel=initialHeat();powerFile=null;cellState={...original};$('params').reset();document.querySelector('.scrollParams').scrollTop=0;faces={};current=null;nameCSV='';$('fileInfo').textContent='CSV / TXT，时间 (s)、电流 (A) 两列';$('currentChart').hidden=true;
  load=1;refresh();$('advanced').open=false;separate=false;$('explode').classList.remove('on');switchView(false);resetView();show(140);solve()
 };
 function connect(){
@@ -243,9 +245,12 @@ function connect(){
   if(data.building){
    const loading=data.building==='loading';
    $('timing').textContent=loading?'首次加载科学计算库…':'正在生成解析谱基…';
-   $('basisState').textContent=loading?'下载中…':'计算中…';return
+   clearInterval(buildTimer);
+   const start=performance.now(),label=loading?'下载中…':'计算中…';
+   const elapsed=()=>$('basisState').textContent=label+' '+Math.floor((performance.now()-start)/1000)+' s';
+   elapsed();buildTimer=setInterval(elapsed,1000);return
   }
-  if(data.metric){markBuilt(data.metric);$('timing').textContent='正在求解温度场…';return}
+  if(data.metric){clearInterval(buildTimer);markBuilt(data.metric);$('timing').textContent='正在求解温度场…';return}
   if(data.progress){$('timing').textContent='正在计算 · '+Math.floor(100*data.progress)+'%';return}
   busy(false);
   if(data.error){$('timing').textContent=data.error;$('basisState').textContent='未完成';lastKey='';refresh();return}
@@ -291,6 +296,7 @@ $('timesExport').onclick=()=>{
 };
 new ResizeObserver(()=>{draw();spark();chart()}).observe($('stage'));
 const openHeat=initializeHeat();initializeDesign();
-if(new URLSearchParams(location.search).get('demo')!=='ref')heatModel=etDemo();
+function initialHeat(){return new URLSearchParams(location.search).get('demo')==='ref'?{kind:'ref'}:etDemo()}
+heatModel=initialHeat();
 refresh();show();solve();
 

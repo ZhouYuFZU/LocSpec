@@ -131,6 +131,6 @@
 <p>固定、周期和换向作用于电芯间隙。周期模式按论文 C2 叠加温度及换热波动，换向模式在 120 和 360 s 附近切换。冷板模式在每芯 x = 0 窄侧面施加冷却，60 s 内从环境温度过渡至设定值，间隙保持环境温度。自定义模式替换所有本体面的对流边界，保留层间热耦合和极耳基准对流。可对每芯覆盖全局设置。单芯支持冷板及自定义模式。</p>
 <h3>温度读数</h3><p>每芯本体 11 × 11 × 5 点、两极耳各 3 × 3 点。最高、最低、温差和算术平均按当前帧全部采样点计算。颜色由面内插值得到，悬停显示邻近采样点。模组竖直放置，默认采用实际尺寸与 2 mm 间隙。右键拖动可平移，滚轮以光标为中心缩放，恢复视角可重新居中。左键拖动可连续翻转，按住 Shift 横拖可使画面自转。点击正视、侧视或俯视可切到相应平面，再点一次切换对面。斜二测沿 45° 方向将深度投影为一半。厚度放大与分离仅改变显示。色标默认随当前帧范围调整，点击锁形图标可固定为全时段范围，1× 每秒播放约 10 帧。</p>
 <p>仿真在浏览器中进行。自定义构基按需从 jsDelivr 加载 Pyodide、NumPy 和 SciPy。电芯参数、查表数据和工况文件在本机处理。当前为开环热仿真，未接入传感器或滤波器。</p></dialog>
-<script src="camera.js"></script><script src="view.js"></script><script src="et.js"></script><script src="heat.js"></script><script src="cell.js"></script><script src="app.js"></script><script src="i18n.js"></script></body></html>
+<script src="camera.js"></script><script src="view.js"></script><script src="et.js"></script><script src="heat.js"></script><script src="cell.js"></script><script src="app.js?v=2"></script><script src="i18n.js"></script></body></html>
 
 
